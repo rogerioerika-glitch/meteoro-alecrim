@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Meteoro em Alecrim — Jogo 3D</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07101e;font-family:Arial,sans-serif;touch-action:none}
+#game{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:0 2px 5px #000}
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.panel{background:#07101dcc;border:1px solid #ffffff33;border-radius:12px;padding:9px 12px;font-size:12px;line-height:1.4;max-width:75%}
+#status{font-weight:bold;color:#ffd27a}
+#controls{position:fixed;inset:0;pointer-events:none}
+#joy{position:absolute;left:22px;bottom:28px;width:118px;height:118px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff88;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;left:33px;top:33px;border-radius:50%;background:#ffffffaa;border:2px solid white}
+#lookhint{position:absolute;right:14px;bottom:28px;background:#07101dcc;border:1px solid #ffffff55;border-radius:12px;padding:12px;font-size:12px}
+#buttons{position:absolute;right:14px;bottom:100px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+button{border:1px solid #ffffff88;border-radius:12px;background:#13243ddd;color:white;padding:11px 13px;font-weight:bold;font-size:12px}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#06101bd9;color:white;z-index:5;padding:22px;text-align:center}
+#startbox{max-width:340px;background:#10243a;border:1px solid #ffffff44;border-radius:18px;padding:22px}
+#start h1{font-size:23px;margin:0 0 10px}
+#start p{font-size:14px;line-height:1.5;color:#dce8f5}
+#start button{font-size:16px;padding:14px 22px;background:#d65b2e}
+@media(min-width:700px){#joy{width:130px;height:130px}#nub{left:38px;top:38px}#lookhint{font-size:14px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="top">
+  <div class="panel"><b>METEORO EM ALECRIM</b><br>Rua Albertino Ferreira Xavier, 359<br>Vila Velha – ES · Simulação 3D</div>
+  <div class="panel" style="text-align:right"><span id="status">METEORO SE APROXIMANDO</span><br><span id="distance">Distância: calculando…</span></div>
+ </div>
+</div>
+<div id="controls">
+ <div id="joy"><div id="nub"></div></div>
+ <div id="buttons">
+  <button id="faster">ACELERAR QUEDA</button>
+  <button id="reset">REINICIAR</button>
+ </div>
+ <div id="lookhint">Arraste a tela para olhar<br>Joystick: andar</div>
+</div>
+<div id="start"><div id="startbox">
+ <h1>☄️ Meteoro gigante em Alecrim</h1>
+ <p>Explore uma pequena área 3D inspirada no endereço escolhido. O meteoro é representado como uma esfera colossal — aproximadamente do diâmetro dos Estados Unidos — e a queda é uma simulação fictícia, não uma previsão real.</p>
+ <p><b>Celular:</b> use o joystick para andar e arraste o lado direito da tela para girar a câmera.</p>
+ <button id="play">ENTRAR NO JOGO</button>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const canvas=document.getElementById('game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x7eb5dc); scene.fog=new THREE.Fog(0x9bc4df,90,330);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,20000);
+const player=new THREE.Object3D(); player.position.set(0,1.7,18); scene.add(player); player.add(camera); camera.position.set(0,0,0);
+let yaw=0,pitch=-.08,started=false,fallSpeed=1;
+function lights(){scene.add(new THREE.HemisphereLight(0xcde8ff,0x65513d,1.8));let sun=new THREE.DirectionalLight(0xffefcf,2.2);sun.position.set(-50,100,40);sun.castShadow=true;scene.add(sun)}
+lights();
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.92});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),mat(0x688b54));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+function box(x,y,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+function roof(x,z,w,d){let r=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,2.2,4),mat(0x873e32));r.rotation.y=Math.PI/4;r.position.set(x,5.1,z);r.scale.set(w/5,1,d/5);scene.add(r)}
+// rua e calçadas
+box(0,-.04,0,18,.12,250,0x44484b);for(let z=-120;z<130;z+=12)box(0,.03,z,0.25,.02,5,0xe8e1c8);
+box(-12,.02,0,5,.18,250,0xb5aa91);box(12,.02,0,5,.18,250,0xb5aa91);
+// casas simples
+for(let i=0;i<16;i++){let z=-105+i*14;let side=i%2?1:-1;let x=side*(17+(i%3)*4);let w=10+(i%3)*2;box(x,2.5,z,w,5,10,i%2?0xe5c9a0:0xd6d8d0);roof(x,z,w,10);box(x,1.2,z-5.08,2.1,2.4,.12,0x684936);for(let q=-1;q<=1;q+=2)box(x+q*3,2.7,z-5.08,1.5,1.5,.13,0x8cc5d5)}
+// árvores
+for(let i=0;i<38;i++){let x=(i%2?1:-1)*(22+(i*7)%24),z=-130+i*7;let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.35,.5,4,7),mat(0x765033));trunk.position.set(x,2,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.SphereGeometry(2.7,8,7),mat(0x347348));crown.position.set(x,5,z);scene.add(crown)}
+// placa do local
+box(-3,1.7,10,4,.12,.12,0xeeeecc);
+const sign= new THREE.Mesh(new THREE.BoxGeometry(4,1.3,.12),mat(0x17664b));sign.position.set(-3,2.5,10);scene.add(sign);
+const label=document.createElement('canvas');label.width=512;label.height=128;let ctx=label.getContext('2d');ctx.fillStyle='white';ctx.font='bold 32px Arial';ctx.fillText('ALECRIM • VILA VELHA',12,48);ctx.font='24px Arial';ctx.fillText('Rua Albertino Ferreira Xavier',12,88);
+let tex=new THREE.CanvasTexture(label);let lm=new THREE.Mesh(new THREE.PlaneGeometry(3.8,.95),new THREE.MeshBasicMaterial({map:tex,transparent:true}));lm.position.set(-3,2.5,9.92);scene.add(lm);
+// meteoro: esfera irregular visual, muito grande; começa alto e aproxima continuamente
+const meteorGroup=new THREE.Group();scene.add(meteorGroup);
+const meteor=new THREE.Mesh(new THREE.IcosahedronGeometry(1,5),new THREE.MeshStandardMaterial({color:0x493b35,roughness:1,flatShading:false,emissive:0x32170d,emissiveIntensity:.45}));
+meteorGroup.add(meteor);meteor.castShadow=true;
+const glow=new THREE.Mesh(new THREE.SphereGeometry(1.18,24,18),new THREE.MeshBasicMaterial({color:0xff6b26,transparent:true,opacity:.22}));meteorGroup.add(glow);
+const fire=new THREE.PointLight(0xff6a28,3,300);meteorGroup.add(fire);
+let meteorY=180,impact=false,elapsed=0;
+function resetMeteor(){meteorY=180;impact=false;elapsed=0;meteorGroup.position.set(0,meteorY,-70);meteorGroup.scale.setScalar(26);meteor.rotation.set(.2,.3,.1);document.getElementById('status').textContent='METEORO SE APROXIMANDO'}
+resetMeteor();
+// nuvens
+for(let i=0;i<18;i++){let c=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}));c.scale.set(8+Math.random()*8,2+Math.random()*2,4+Math.random()*5);c.position.set((Math.random()-.5)*180,55+Math.random()*25,-150+Math.random()*220);scene.add(c)}
+const joy=document.getElementById('joy'),nub=document.getElementById('nub');let moveX=0,moveY=0,joyOn=false,joyId=null;
+function joyMove(e){let r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=42;if(len>max){dx=dx/len*max;dy=dy/len*max}nub.style.transform=`translate(${dx}px,${dy}px)`;moveX=dx/max;moveY=dy/max}
+joy.addEventListener('pointerdown',e=>{joyOn=true;joyId=e.pointerId;joy.setPointerCapture(e.pointerId);joyMove(e)});
+joy.addEventListener('pointermove',e=>{if(joyOn&&e.pointerId===joyId)joyMove(e)});
+function joyEnd(){joyOn=false;moveX=moveY=0;nub.style.transform='translate(0,0)'}
+joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+let lookOn=false,lastX=0,lastY=0,lookId=null;
+canvas.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.42&&e.pointerType==='touch')return;lookOn=true;lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!lookOn||e.pointerId!==lookId)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.004;pitch=Math.max(-1.35,Math.min(1.25,pitch-dy*.004))});
+function lookEnd(){lookOn=false}canvas.addEventListener('pointerup',lookEnd);canvas.addEventListener('pointercancel',lookEnd);
+document.getElementById('faster').onclick=()=>fallSpeed=Math.min(8,fallSpeed+1.5);
+document.getElementById('reset').onclick=()=>{resetMeteor();fallSpeed=1};
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';started=true};
+let keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);if(started){
+yaw+=0;player.rotation.y=yaw;camera.rotation.x=pitch;
+let forward=moveY,side=moveX;if(keys.w||keys.arrowup)forward=-1;if(keys.s||keys.arrowdown)forward=1;if(keys.a||keys.arrowleft)side=-1;if(keys.d||keys.arrowright)side=1;
+let speed=12;player.position.x+= (Math.cos(yaw)*side+Math.sin(yaw)*forward)*speed*dt;player.position.z+=(-Math.sin(yaw)*side+Math.cos(yaw)*forward)*speed*dt;player.position.x=Math.max(-90,Math.min(90,player.position.x));player.position.z=Math.max(-145,Math.min(145,player.position.z));
+elapsed+=dt;meteorY-=dt*fallSpeed*2.6;meteorGroup.position.y=meteorY;meteor.rotation.x+=dt*.15;meteor.rotation.y+=dt*.22;
+document.getElementById('distance').textContent='Altura simulada: '+Math.max(0,Math.round(meteorY))+' m';
+if(meteorY<13&&!impact){impact=true;document.getElementById('status').textContent='IMPACTO SIMULADO!';scene.background=new THREE.Color(0x6f4a3b);scene.fog.color.set(0x8b5b45);let flash=new THREE.PointLight(0xff9b42,30,500);flash.position.set(0,4,-70);scene.add(flash);setTimeout(()=>scene.remove(flash),1800)}
+if(impact){meteorGroup.scale.setScalar(Math.max(0,26-(elapsed-65)*.08));}
+}
+renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script>
+</body></html>
